@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>THE LAST SIGNAL — Mobile Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05070d;color:#e8eaf2;font-family:Tahoma,Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.pill{background:#0b1020cc;border:1px solid #6f6b8a66;border-radius:12px;padding:9px 12px;font-size:12px;backdrop-filter:blur(8px)}
+#hint{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:#080b14d9;border:1px solid #8175a866;padding:9px 14px;border-radius:10px;font-size:12px;white-space:nowrap;max-width:90vw;text-align:center}
+#cross{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #dce5ff;border-radius:50%;transform:translate(-50%,-50%);opacity:.8}
+#controls{position:absolute;inset:auto 0 18px 0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#stick{width:124px;height:124px;border-radius:50%;background:#aab4d21c;border:1px solid #d7ddf455;position:relative;pointer-events:auto}
+#nub{width:48px;height:48px;position:absolute;left:38px;top:38px;border-radius:50%;background:#c9d2ee55;border:1px solid #e8edff88}
+.actions{display:flex;gap:10px;align-items:end;pointer-events:auto}
+button{color:#f5f6ff;background:#11182bcc;border:1px solid #9da9d866;border-radius:14px;padding:13px 12px;min-width:62px;font-weight:bold;font-size:12px}
+button:active{background:#564a83}
+#message{position:absolute;bottom:158px;left:50%;transform:translateX(-50%);background:#090d18dd;padding:10px 14px;border-radius:10px;font-size:13px;max-width:90vw;text-align:center;display:none}
+#start{position:fixed;inset:0;background:radial-gradient(ellipse at center,#171b2b 0,#060811 70%);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5}
+.panel{max-width:440px;background:#0b1020e8;border:1px solid #77719a66;border-radius:20px;padding:26px;box-shadow:0 20px 70px #000b}
+h1{letter-spacing:3px;font-size:27px;margin:0 0 6px;color:#d9d4ff}
+.sub{color:#aab1c8;font-size:13px;line-height:1.9;margin-bottom:18px}
+#start button{width:100%;padding:15px;font-size:15px;background:linear-gradient(110deg,#3b3269,#5b4b8e)}
+#footer{font-size:11px;color:#7f88a3;margin-top:13px;line-height:1.7}
+@media(min-width:800px){#controls{display:none}#hint{top:auto;bottom:22px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="top"><div class="pill">THE LAST SIGNAL · نمونه بیمارستان</div><div class="pill" id="battery">باتری چراغ‌قوه: 100%</div></div>
+ <div id="hint">برای حرکت از جوی‌استیک استفاده کن؛ سمت راست صفحه را بکش تا نگاه کنی.</div>
+ <div id="cross"></div><div id="message"></div>
+ <div id="controls">
+  <div id="stick"><div id="nub"></div></div>
+  <div class="actions"><button id="flash">چراغ‌قوه</button><button id="run">دویدن</button><button id="use">تعامل</button></div>
+ </div>
+</div>
+<div id="start"><div class="panel">
+ <h1>THE LAST SIGNAL</h1><div style="color:#9e9abf;font-size:12px;letter-spacing:2px;margin-bottom:18px">PROTOTYPE 01 · THE HOSPITAL</div>
+ <div class="sub">یک نمونهٔ سه‌بعدی قابل‌بازی برای موبایل.<br>راهرو را بگرد، یادداشت را پیدا کن و درِ انتهایی را باز کن.</div>
+ <button id="begin">شروع کاوش</button>
+ <div id="footer">نسخه آزمایشی وب · برای اجرا به اینترنت و مرورگر سازگار با WebGL نیاز دارد.<br>روی کامپیوتر: WASD + ماوس · روی موبایل: جوی‌استیک + کشیدن صفحه</div>
+ </div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const root=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x05070d); scene.fog=new THREE.FogExp2(0x080b14,0.038);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,90);
+camera.position.set(0,1.65,7);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=false;
+renderer.outputColorSpace=THREE.SRGBColorSpace; root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x8793bd,0x15121a,0.35));
+const ambient=new THREE.AmbientLight(0x64708c,0.18);scene.add(ambient);
+const player=new THREE.Object3D();player.position.copy(camera.position);scene.add(player);player.add(camera);camera.position.set(0,0,0);
+const flashlight=new THREE.SpotLight(0xdce7ff,0,18,Math.PI/7,.45,1.5);camera.add(flashlight);flashlight.position.set(0,0,0);flashlight.target.position.set(0,0,-1);camera.add(flashlight.target);
+let yaw=0,pitch=0,flashOn=false,battery=100,hasNote=false,doorOpen=false,run=false,move={x:0,y:0};
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const wall=mat(0x343744),floor=mat(0x242832),ceiling=mat(0x202431),trim=mat(0x555365),doorMat=mat(0x3a3038),metal=mat(0x626b78,.55,.55);
+function box(x,y,z,sx,sy,sz,material){let o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);scene.add(o);return o}
+box(0,-.12,-7,7,.24,32,floor);box(0,3.2,-7,7,.22,32,ceiling);
+box(-3.55,1.5,-7,.22,3,32,wall);box(3.55,1.5,-7,.22,3,32,wall);
+for(let z=-22;z<9;z+=5){box(-1.75,1.5,z,.16,3,1.2,wall);box(1.75,1.5,z,.16,3,1.2,wall);box(0,2.95,z,2.8,.12,.16,trim)}
+// distant end wall and room details
+box(0,1.5,-23,7,3,.25,wall);
+for(let z=-19;z<5;z+=6){
+ box(-3.40,1.45,z, .08,2.1,2.1,trim);box(3.40,1.45,z,.08,2.1,2.1,trim);
+}
+for(let z=-20;z<7;z+=6){
+ let light=new THREE.PointLight(0x9ca8d8,.45,7,2);light.position.set(0,2.7,z);scene.add(light);
+ let panel=box(0,2.82,z,1.1,.05,.35,mat(0x777e96));panel.material.emissive=new THREE.Color(0x202a49);
+}
+const door=box(0,1.35,-22.78,1.5,2.65,.18,doorMat);door.userData.kind='door';
+const note=box(-1.35,1.1,-9,.45,.04,.32,mat(0xd0c7a6));note.rotation.y=.18;note.userData.kind='note';
+box(-1.35,.93,-9,.52,.06,.38,metal);
+const bed=box(2.15,.45,-14,1.7,.45,2.8,metal);box(2.15,.72,-14,1.55,.12,2.6,mat(0x4c5262));
+const cabinet=box(-2.3,.8,-17,.75,1.6,.65,mat(0x343d4c));box(-2.3,1.65,-17,.85,.08,.72,metal);
+let time=0; const msg=document.querySelector('#message');
+function say(t){msg.textContent=t;msg.style.display='block';clearTimeout(say.timer);say.timer=setTimeout(()=>msg.style.display='none',2600)}
+function interact(){
+ const p=new THREE.Vector3();camera.getWorldDirection(p);const origin=camera.getWorldPosition(new THREE.Vector3());
+ const ray=new THREE.Raycaster(origin,p,0,2.8);const targets=[note,door];const hit=ray.intersectObjects(targets,false)[0];
+ if(!hit){say('چیزی در دسترس نیست.');return}
+ if(hit.object===note){if(!hasNote){hasNote=true;note.visible=false;say('یادداشت پیدا شد: «سیگنال از طبقهٔ پایین می‌آید...»')}else say('یادداشت را قبلاً برداشته‌ای.')}
+ if(hit.object===door){if(!hasNote){say('در قفل است. شاید یادداشتی سرنخی داشته باشد.')}else if(!doorOpen){doorOpen=true;say('قفل آزاد شد؛ راه ادامه باز است.')}else say('نمونهٔ اولیه در همین نقطه تمام می‌شود.')}
+}
+function toggleFlash(){flashOn=!flashOn;flashlight.intensity=flashOn?5.5:0;say(flashOn?'چراغ‌قوه روشن شد.':'چراغ‌قوه خاموش شد.')}
+document.querySelector('#flash').onclick=toggleFlash;document.querySelector('#use').onclick=interact;
+document.querySelector('#run').onpointerdown=()=>run=true;document.querySelector('#run').onpointerup=()=>run=false;document.querySelector('#run').onpointerleave=()=>run=false;
+document.querySelector('#begin').onclick=()=>{document.querySelector('#start').style.display='none';say('به بیمارستان خوش آمدی. دنبال سرنخ بگرد.');};
+let dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){renderer.domElement.requestPointerLock?.();}else if(e.clientX>innerWidth*.35){dragging=true;lastX=e.clientX;lastY=e.clientY;}});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{
+ if(e.pointerType==='mouse'&&document.pointerLockElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;}
+ else if(dragging){let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch-=dy*.005;}
+ pitch=Math.max(-1.25,Math.min(1.25,pitch));
+});
+const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);updateStick(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)updateStick(e)});
+function updateStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=39;if(len>max){dx=dx/len*max;dy=dy/len*max}move.x=dx/max;move.y=-dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+function resetStick(){stickId=null;move={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyF')toggleFlash();if(e.code==='KeyE')interact();if(e.code==='ShiftLeft')run=true});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='ShiftLeft')run=false});
+function animate(){
+ requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);time+=dt;
+ if(flashOn){battery=Math.max(0,battery-dt*.42);if(battery===0){flashOn=false;flashlight.intensity=0;say('باتری چراغ‌قوه تمام شد.')}document.querySelector('#battery').textContent='باتری چراغ‌قوه: '+Math.round(battery)+'%';}
+ camera.rotation.order='YXZ';camera.rotation.set(pitch,yaw,0);
+ let x=move.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),z=move.y+(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ let l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
+ const speed=(run||keys.ShiftLeft?4.0:2.35)*dt;
+ player.position.x+= (Math.cos(yaw)*x+Math.sin(yaw)*z)*speed;
+ player.position.z+= (-Math.sin(yaw)*x+Math.cos(yaw)*z)*speed;
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-2.8,2.8);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,-21.5,7.5);
+ if(doorOpen){door.position.y=3.0;}
+ renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));});
+</script></body></html>
